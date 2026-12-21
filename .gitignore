@@ -1,0 +1,29 @@
+
+# System files
+Thumbs.db*
+.DS_Store*
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Node.js
+node_modules/
+
+# Java / Maven
+target/
+
+# Gradle
+.gradle/
+build/
+
+# Test reports
+allure-results/
+allure-report/
+
+# Logs
+*.log
+
+# Local environment
+.env
+.env.*
