@@ -1,0 +1,26 @@
+
+plugins {
+    id 'java'
+}
+
+group = 'ru.netology'
+version = '1.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'com.codeborne:selenide:7.7.3'
+    testImplementation 'io.qameta.allure:allure-junit5:2.29.1'
+
+    testImplementation 'mysql:mysql-connector-java:8.0.33'
+    testImplementation 'org.postgresql:postgresql:42.7.5'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'selenide.headless', 'false'
+    systemProperty 'file.encoding', 'UTF-8'
+}
