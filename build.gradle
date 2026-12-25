@@ -1,6 +1,7 @@
 
 plugins {
     id 'java'
+    id 'io.qameta.allure' version '2.12.0'
 }
 
 group = 'ru.netology'
@@ -15,12 +16,28 @@ dependencies {
     testImplementation 'com.codeborne:selenide:7.7.3'
     testImplementation 'io.qameta.allure:allure-junit5:2.29.1'
 
-    testImplementation 'mysql:mysql-connector-java:8.0.33'
+    testImplementation 'com.mysql:mysql-connector-j:8.0.33'
     testImplementation 'org.postgresql:postgresql:42.7.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+allure {
+    version = '2.29.0'
+    adapter {
+        allureJavaVersion = '2.29.1'
+        aspectjWeaver = false
+    }
 }
 
 test {
     useJUnitPlatform()
+
     systemProperty 'selenide.headless', 'false'
     systemProperty 'file.encoding', 'UTF-8'
+
+    // Передаём выбранную СУБД в DatabaseHelper
+    systemProperty 'db', System.getProperty('db', 'mysql')
 }
