@@ -1,4 +1,4 @@
-
+﻿
 # Отчёт о найденных дефектах
 
 ## Общая информация
@@ -60,7 +60,7 @@
 
 Ручное воспроизведение и неуспешный автоматизированный тест `shouldDeclinePaymentWithDeclinedCard`.
 
-Предусмотренное имя скриншота: `BUG-001_payment_declined.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-001](screenshots/BUG-001_payment_declined.png).
 
 ---
 
@@ -92,7 +92,7 @@
 
 Ручное воспроизведение и неуспешный автоматизированный тест `shouldNotPayWithZeroMonth`.
 
-Предусмотренное имя скриншота: `BUG-002_payment_month_00.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-002](screenshots/BUG-002_payment_month_00.png).
 
 ---
 
@@ -128,7 +128,7 @@
 
 Ручное воспроизведение и неуспешный автоматизированный тест `shouldNotPayWithNumericOwner`.
 
-Предусмотренное имя скриншота: `BUG-003_payment_owner_digits.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-003](screenshots/BUG-003_payment_owner_digits.png).
 
 ---
 
@@ -161,7 +161,7 @@
 
 Ручное воспроизведение, проверка записей в `credit_request_entity` и неуспешный автоматизированный тест `shouldDeclineCreditWithDeclinedCard`.
 
-Предусмотренное имя скриншота: `BUG-004_credit_declined.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-004](screenshots/BUG-004_credit_declined.png).
 
 ---
 
@@ -193,7 +193,7 @@
 
 Ручное воспроизведение и неуспешный автоматизированный тест `shouldNotSubmitCreditWithZeroMonth`.
 
-Предусмотренное имя скриншота: `BUG-005_credit_month_00.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-005](screenshots/BUG-005_credit_month_00.png).
 
 ---
 
@@ -229,7 +229,7 @@
 
 Ручное воспроизведение и неуспешный автоматизированный тест `shouldNotSubmitCreditWithNumericOwner`.
 
-Предусмотренное имя скриншота: `BUG-006_credit_owner_digits.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-006](screenshots/BUG-006_credit_owner_digits.png).
 
 ---
 
@@ -341,7 +341,7 @@ but was: false
 
 SQL-результаты PostgreSQL и MySQL, а также неуспешный автоматизированный тест `shouldApproveCreditWithApprovedCard`.
 
-Предусмотренное имя скриншота: `BUG-007_credit_order_link.png`.
+Предусмотренное имя скриншота: [Скриншот BUG-007](screenshots/BUG-007_credit_order_link.png).
 
 ---
 
@@ -364,3 +364,5 @@ SQL-результаты PostgreSQL и MySQL, а также неуспешный
 Результаты автоматизированных проверок сохранены в отчётах Gradle и Allure. Неуспешные тесты не исключались из набора ради получения полностью успешного отчёта.
 
 Исправление обнаруженных ошибок тестируемого приложения не входит в задачи данного дипломного проекта.
+
+
