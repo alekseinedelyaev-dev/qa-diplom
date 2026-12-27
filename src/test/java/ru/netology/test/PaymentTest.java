@@ -1,384 +1,305 @@
 
 package ru.netology.test;
 
-import com.codeborne.selenide.Condition;
 import org.junit.jupiter.api.Test;
 import ru.netology.data.DatabaseHelper;
+import ru.netology.data.DataHelper;
 import ru.netology.page.PaymentPage;
 
-import java.sql.SQLException;
-import java.time.Duration;
 import java.time.YearMonth;
 
-import static com.codeborne.selenide.Selenide.$$;
-import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static ru.netology.page.PaymentPage.Field.*;
 
 public class PaymentTest {
 
-    private static final String APPROVED_CARD =
-            "4444444444444441";
-
-    private static final String DECLINED_CARD =
-            "4444444444444442";
-
     private PaymentPage openPaymentForm() {
-        return new PaymentPage().openForm();
+        return new PaymentPage(false);
     }
 
-    private String validMonth() {
-        return String.format(
-                "%02d",
-                YearMonth.now().getMonthValue()
-        );
-    }
-
-    private String validYear() {
-        return String.format(
-                "%02d",
-                (YearMonth.now().getYear() + 1) % 100
-        );
-    }
-
-    private PaymentPage fillPaymentForm(
+    private PaymentPage fillForm(
             PaymentPage page,
-            String cardNumber,
+            String number,
             String month,
             String year,
             String owner,
             String cvc
     ) {
-        return page
-                .fillCardNumber(cardNumber)
-                .fillMonth(month)
-                .fillYear(year)
-                .fillOwner(owner)
-                .fillCvc(cvc);
-    }
-
-    private PaymentPage fillValidForm(PaymentPage page) {
-        return fillPaymentForm(
-                page,
-                APPROVED_CARD,
-                validMonth(),
-                validYear(),
-                "IVAN IVANOV",
-                "123"
+        return page.fillForm(
+                DataHelper.card(number, month, year, owner, cvc)
         );
     }
 
-    // PAY-001: Успешная оплата одобренной картой
     @Test
-    void shouldSuccessfullyPayForTour() throws SQLException {
+    void shouldSuccessfullyPayForTour() {
         PaymentPage page = openPaymentForm();
-        fillValidForm(page).submit();
+        String previousId = DatabaseHelper.getLatestPaymentId();
 
-        $$(".notification__content")
-                .findBy(Condition.text(
-                        "\u041E\u043F\u0435\u0440\u0430\u0446\u0438\u044F " +
-                        "\u043E\u0434\u043E\u0431\u0440\u0435\u043D\u0430 " +
-                        "\u0431\u0430\u043D\u043A\u043E\u043C"
-                ))
-                .shouldBe(
-                        Condition.visible,
-                        Duration.ofSeconds(15)
-                );
+        page.fillForm(DataHelper.validCard()).submit();
+        page.checkSuccess();
+
+        String paymentId =
+                DatabaseHelper.waitForNewPaymentId(previousId);
+
+        assertNotNull(
+                paymentId,
+                "После оплаты в базе должна появиться новая запись"
+        );
 
         assertEquals(
                 "APPROVED",
-                DatabaseHelper.getLatestPaymentStatus()
+                DatabaseHelper.getPaymentStatusById(paymentId),
+                "Успешная оплата должна иметь статус APPROVED"
         );
     }
 
-    // PAY-002: Оплата отклонённой картой
     @Test
-    void shouldDeclinePaymentWithDeclinedCard()
-            throws SQLException {
-
+    void shouldDeclinePaymentWithDeclinedCard() {
         PaymentPage page = openPaymentForm();
+        String previousId = DatabaseHelper.getLatestPaymentId();
 
-        fillPaymentForm(
-                page,
-                DECLINED_CARD,
-                validMonth(),
-                validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.declinedCard()).submit();
 
-        boolean errorVisible = $$(".notification_status_error")
-                .findBy(Condition.visible)
-                .exists();
+        String paymentId =
+                DatabaseHelper.waitForNewPaymentId(previousId);
 
-        String paymentStatus =
-                DatabaseHelper.getLatestPaymentStatus();
-
-        assertAll(
-                "Declined payment checks",
-                () -> assertTrue(
-                        errorVisible,
-                        "The site must show an error for declined payment"
-                ),
-                () -> assertEquals(
-                        "DECLINED",
-                        paymentStatus
-                )
+        assertNotNull(
+                paymentId,
+                "После отправки формы в базе должна появиться запись"
         );
+
+        assertEquals(
+                "DECLINED",
+                DatabaseHelper.getPaymentStatusById(paymentId),
+                "Отклонённая операция должна иметь статус DECLINED"
+        );
+
+        page.checkDeclined();
     }
 
-    // PAY-003: Отправка полностью пустой формы
     @Test
     void shouldNotPayWithEmptyForm() {
         PaymentPage page = openPaymentForm();
+
         page.submit();
 
-        page.checkInvalidFormat(page.getCardNumberField());
-        page.checkInvalidFormat(page.getMonthField());
-        page.checkInvalidFormat(page.getYearField());
-        page.checkRequired(page.getOwnerField());
-        page.checkInvalidFormat(page.getCvcField());
+        page.checkInvalidFormat(CARD_NUMBER);
+        page.checkInvalidFormat(MONTH);
+        page.checkInvalidFormat(YEAR);
+        page.checkRequired(OWNER);
+        page.checkRequired(CVC);
     }
 
-    // PAY-004: Пустой номер карты
     @Test
     void shouldNotPayWithEmptyCardNumber() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
                 "",
-                validMonth(),
-                validYear(),
+                DataHelper.validMonth(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkInvalidFormat(page.getCardNumberField());
+        page.checkInvalidFormat(CARD_NUMBER);
     }
 
-    // PAY-005: Пустой месяц
     @Test
     void shouldNotPayWithEmptyMonth() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
+                DataHelper.APPROVED_CARD,
                 "",
-                validYear(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkInvalidFormat(page.getMonthField());
+        page.checkInvalidFormat(MONTH);
     }
 
-    // PAY-006: Пустой год
     @Test
     void shouldNotPayWithEmptyYear() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
-                validMonth(),
+                DataHelper.APPROVED_CARD,
+                DataHelper.validMonth(),
                 "",
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkInvalidFormat(page.getYearField());
+        page.checkInvalidFormat(YEAR);
     }
 
-    // PAY-007: Пустое имя владельца
     @Test
     void shouldNotPayWithEmptyOwner() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
-                validMonth(),
-                validYear(),
+                DataHelper.APPROVED_CARD,
+                DataHelper.validMonth(),
+                DataHelper.validYear(),
                 "",
                 "123"
         ).submit();
 
-        page.checkRequired(page.getOwnerField());
+        page.checkRequired(OWNER);
     }
 
-    // PAY-008: Пустой CVC/CVV
     @Test
     void shouldNotPayWithEmptyCvc() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
-                validMonth(),
-                validYear(),
+                DataHelper.APPROVED_CARD,
+                DataHelper.validMonth(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 ""
         ).submit();
 
-        page.checkInvalidFormat(page.getCvcField());
+        page.checkRequired(CVC);
     }
 
-    // PAY-009: Номер карты из 15 цифр
     @Test
     void shouldNotPayWithShortCardNumber() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
                 "444444444444444",
-                validMonth(),
-                validYear(),
+                DataHelper.validMonth(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkInvalidFormat(page.getCardNumberField());
+        page.checkInvalidFormat(CARD_NUMBER);
     }
 
-    // PAY-010: Месяц из одной цифры
     @Test
     void shouldNotPayWithOneDigitMonth() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
+                DataHelper.APPROVED_CARD,
                 "1",
-                validYear(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkInvalidFormat(page.getMonthField());
+        page.checkInvalidFormat(MONTH);
     }
 
-    // PAY-011: Месяц 00
     @Test
     void shouldNotPayWithZeroMonth() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
-                page,
-                APPROVED_CARD,
-                "00",
-                validYear(),
-                "IVAN IVANOV",
-                "123"
+        page.fillForm(
+                DataHelper.cardWithZeroMonth()
         ).submit();
 
-        page.checkFieldError(page.getMonthField());
+        page.checkInvalidCardExpiration(MONTH);
     }
 
-    // PAY-012: Месяц 13
     @Test
     void shouldNotPayWithMonthThirteen() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
+                DataHelper.APPROVED_CARD,
                 "13",
-                validYear(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkFieldError(page.getMonthField());
+        page.checkInvalidCardExpiration(MONTH);
     }
 
-    // PAY-013: Истёкший год действия карты
     @Test
     void shouldNotPayWithExpiredYear() {
         PaymentPage page = openPaymentForm();
 
-        String expiredYear = String.format(
-                "%02d",
-                (YearMonth.now().getYear() - 1) % 100
-        );
-
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
+                DataHelper.APPROVED_CARD,
                 "12",
-                expiredYear,
+                DataHelper.expiredYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkFieldError(page.getYearField());
+        page.checkFieldError(
+                YEAR,
+                "Истёк срок действия карты"
+        );
     }
 
-    // PAY-014: Истёкший месяц текущего года
     @Test
     void shouldNotPayWithExpiredMonth() {
         YearMonth now = YearMonth.now();
 
-        if (now.getMonthValue() == 1) {
-            return;
-        }
+        assumeTrue(
+                now.getMonthValue() > 1,
+                "В январе нет истёкшего месяца текущего года"
+        );
 
         PaymentPage page = openPaymentForm();
 
-        String expiredMonth = String.format(
-                "%02d",
-                now.getMonthValue() - 1
-        );
-
-        String currentYear = String.format(
-                "%02d",
-                now.getYear() % 100
-        );
-
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
-                expiredMonth,
-                currentYear,
+                DataHelper.APPROVED_CARD,
+                DataHelper.expiredMonth(),
+                DataHelper.currentYear(),
                 "IVAN IVANOV",
                 "123"
         ).submit();
 
-        page.checkFieldError(page.getMonthField());
+        page.checkFieldError(
+                MONTH,
+                "Неверно указан срок действия карты"
+        );
     }
 
-    // PAY-016: Цифры в поле владельца
     @Test
     void shouldNotPayWithNumericOwner() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
-                page,
-                APPROVED_CARD,
-                validMonth(),
-                validYear(),
-                "123456",
-                "123"
+        page.fillForm(
+                DataHelper.cardWithNumericOwner()
         ).submit();
 
-        page.checkFieldError(page.getOwnerField());
+        page.checkFieldError(OWNER);
     }
 
-    // PAY-017: CVC/CVV из двух цифр
     @Test
     void shouldNotPayWithShortCvc() {
         PaymentPage page = openPaymentForm();
 
-        fillPaymentForm(
+        fillForm(
                 page,
-                APPROVED_CARD,
-                validMonth(),
-                validYear(),
+                DataHelper.APPROVED_CARD,
+                DataHelper.validMonth(),
+                DataHelper.validYear(),
                 "IVAN IVANOV",
                 "12"
         ).submit();
 
-        page.checkInvalidFormat(page.getCvcField());
+        page.checkInvalidFormat(CVC);
     }
 }

@@ -1,248 +1,73 @@
-
 package ru.netology.data;
 
+import org.apache.commons.dbutils.QueryRunner;
+import org.apache.commons.dbutils.handlers.ScalarHandler;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
-public class DatabaseHelper {
-
-    // Выбор базы данных: mysql или postgres
-    private static final String DB = System.getProperty("db", "mysql");
-
-    private static final String URL = getDatabaseUrl();
+public final class DatabaseHelper {
+    private static final String URL = System.getProperty("db.url", "jdbc:mysql://localhost:3306/app");
     private static final String USER = "app";
     private static final String PASSWORD = "pass";
+    private static final QueryRunner RUNNER = new QueryRunner();
 
-    private static String getDatabaseUrl() {
-        switch (DB.toLowerCase()) {
-            case "mysql":
-                return "jdbc:mysql://localhost:3306/app";
+    private DatabaseHelper() { }
 
-            case "postgres":
-            case "postgresql":
-                return "jdbc:postgresql://localhost:5432/app";
-
-            default:
-                throw new IllegalArgumentException(
-                        "Неизвестная база данных: " + DB
-                );
+    private static <T> T query(String sql, Object... params) {
+        try (Connection connection = DriverManager.getConnection(URL, USER, PASSWORD)) {
+            return RUNNER.query(connection, sql, new ScalarHandler<T>(), params);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Ошибка обращения к базе данных: " + sql, e);
         }
     }
 
-    // Подключение к выбранной базе данных
-    public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL, USER, PASSWORD);
+    private static String latestId(String table) {
+        return query("SELECT id FROM " + table + " ORDER BY created DESC, id DESC LIMIT 1");
     }
 
-    // Получение ID последней записи
-    private static String getLatestId(String tableName)
-            throws SQLException {
-
-        String sql = "SELECT id FROM " + tableName
-                + " ORDER BY created DESC, id DESC LIMIT 1";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
-
-            if (resultSet.next()) {
-                return resultSet.getString("id");
-            }
-
-            return null;
-        }
+    private static String status(String table, String id) {
+        return id == null ? null : query("SELECT status FROM " + table + " WHERE id = ?", id);
     }
 
-    // Получение статуса операции по ID
-    private static String getStatusById(String tableName, String id)
-            throws SQLException {
+    public static String getLatestPaymentId() { return latestId("payment_entity"); }
+    public static String getLatestCreditId() { return latestId("credit_request_entity"); }
+    public static String getPaymentStatusById(String id) { return status("payment_entity", id); }
+    public static String getCreditStatusById(String id) { return status("credit_request_entity", id); }
+    public static String getLatestPaymentStatus() { return getPaymentStatusById(getLatestPaymentId()); }
+    public static String getLatestCreditStatus() { return getCreditStatusById(getLatestCreditId()); }
 
-        if (id == null) {
-            return null;
-        }
-
-        String sql = "SELECT status FROM " + tableName
-                + " WHERE id = ?";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setString(1, id);
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (resultSet.next()) {
-                    return resultSet.getString("status");
-                }
-            }
-        }
-
-        return null;
-    }
-
-    // ========================================
-    // ОПЛАТА КАРТОЙ
-    // ========================================
-
-    // ID последней оплаты
-    public static String getLatestPaymentId()
-            throws SQLException {
-
-        return getLatestId("payment_entity");
-    }
-
-    // Статус оплаты по ID
-    public static String getPaymentStatusById(String paymentId)
-            throws SQLException {
-
-        return getStatusById("payment_entity", paymentId);
-    }
-
-    // Статус последней оплаты
-    public static String getLatestPaymentStatus()
-            throws SQLException {
-
-        String paymentId = getLatestPaymentId();
-
-        if (paymentId == null) {
-            return null;
-        }
-
-        return getPaymentStatusById(paymentId);
-    }
-
-    // ========================================
-    // ПОКУПКА В КРЕДИТ
-    // ========================================
-
-    // ID последней кредитной заявки
-    public static String getLatestCreditId()
-            throws SQLException {
-
-        return getLatestId("credit_request_entity");
-    }
-
-    // Статус кредитной заявки по ID
-    public static String getCreditStatusById(String creditId)
-            throws SQLException {
-
-        return getStatusById("credit_request_entity", creditId);
-    }
-
-    // Статус последней кредитной заявки
-    public static String getLatestCreditStatus()
-            throws SQLException {
-
-        String creditId = getLatestCreditId();
-
-        if (creditId == null) {
-            return null;
-        }
-
-        return getCreditStatusById(creditId);
-    }
-
-    // ========================================
-    // ОЖИДАНИЕ НОВЫХ ЗАПИСЕЙ
-    // ========================================
-
-    // Ожидаем появления новой оплаты
-    public static String waitForNewPaymentId(String previousId)
-            throws SQLException, InterruptedException {
-
+    private static String waitForNewId(String table, String previousId) {
         for (int attempt = 0; attempt < 20; attempt++) {
-
-            String currentId = getLatestPaymentId();
-
-            if (currentId != null
-                    && !currentId.equals(previousId)) {
-
-                return currentId;
+            String id = latestId(table);
+            if (id != null && !id.equals(previousId)) return id;
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Ожидание записи прервано", e);
             }
-
-            Thread.sleep(500);
         }
-
         return null;
     }
 
-    // Ожидаем появления новой кредитной заявки
-    public static String waitForNewCreditId(String previousId)
-            throws SQLException, InterruptedException {
-
-        for (int attempt = 0; attempt < 20; attempt++) {
-
-            String currentId = getLatestCreditId();
-
-            if (currentId != null
-                    && !currentId.equals(previousId)) {
-
-                return currentId;
-            }
-
-            Thread.sleep(500);
-        }
-
-        return null;
+    public static String waitForNewPaymentId(String previousId) {
+        return waitForNewId("payment_entity", previousId);
     }
 
-    // ========================================
-    // ПРОВЕРКА ЗАКАЗОВ
-    // ========================================
-
-    // Проверяем наличие заказа по ID оплаты
-    public static boolean hasOrderForPayment(String paymentId)
-            throws SQLException {
-
-        if (paymentId == null) {
-            return false;
-        }
-
-        String sql = "SELECT COUNT(*) FROM order_entity "
-                + "WHERE payment_id = ?";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setString(1, paymentId);
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-
-                resultSet.next();
-
-                return resultSet.getInt(1) > 0;
-            }
-        }
+    public static String waitForNewCreditId(String previousId) {
+        return waitForNewId("credit_request_entity", previousId);
     }
 
-    // Проверяем наличие заказа по ID кредитной заявки
-    public static boolean hasOrderForCredit(String creditId)
-            throws SQLException {
+    public static boolean hasOrderForPayment(String id) {
+        if (id == null) return false;
+        Number count = query("SELECT COUNT(*) FROM order_entity WHERE payment_id = ?", id);
+        return count != null && count.longValue() > 0;
+    }
 
-        if (creditId == null) {
-            return false;
-        }
-
-        String sql = "SELECT COUNT(*) FROM order_entity "
-                + "WHERE credit_id = ?";
-
-        try (Connection connection = getConnection();
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setString(1, creditId);
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-
-                resultSet.next();
-
-                return resultSet.getInt(1) > 0;
-            }
-        }
+    public static boolean hasOrderForCredit(String id) {
+        if (id == null) return false;
+        Number count = query("SELECT COUNT(*) FROM order_entity WHERE credit_id = ?", id);
+        return count != null && count.longValue() > 0;
     }
 }

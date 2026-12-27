@@ -3,6 +3,7 @@ package ru.netology.page;
 
 import com.codeborne.selenide.Condition;
 import com.codeborne.selenide.SelenideElement;
+import ru.netology.data.DataHelper.Card;
 
 import java.time.Duration;
 
@@ -12,30 +13,14 @@ import static com.codeborne.selenide.Selenide.open;
 
 public class PaymentPage {
 
-    private static final String BUY =
-            "\u041A\u0443\u043F\u0438\u0442\u044C";
+    public enum Field {
+        CARD_NUMBER,
+        MONTH,
+        YEAR,
+        OWNER,
+        CVC
+    }
 
-    private static final String BUY_ON_CREDIT =
-            "\u041A\u0443\u043F\u0438\u0442\u044C \u0432 " +
-            "\u043A\u0440\u0435\u0434\u0438\u0442";
-
-    private static final String CONTINUE =
-            "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C";
-
-    private static final String OWNER =
-            "\u0412\u043B\u0430\u0434\u0435\u043B\u0435\u0446";
-
-    private static final String INVALID_FORMAT =
-            "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 " +
-            "\u0444\u043E\u0440\u043C\u0430\u0442";
-
-    private static final String REQUIRED =
-            "\u041F\u043E\u043B\u0435 " +
-            "\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E " +
-            "\u0434\u043B\u044F " +
-            "\u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u0438\u044F";
-
-    // Поля формы
     private final SelenideElement cardNumber =
             $("[placeholder='0000 0000 0000 0000']");
 
@@ -47,122 +32,139 @@ public class PaymentPage {
 
     private final SelenideElement owner =
             $$(".form-field")
-                    .findBy(Condition.text(OWNER))
+                    .findBy(Condition.text("Владелец"))
                     .$(".input__control");
 
     private final SelenideElement cvc =
             $("[placeholder='999']");
 
-    // Открытие формы обычной оплаты
-    public PaymentPage openForm() {
+    public PaymentPage(boolean credit) {
         open("http://localhost:8080");
 
         $$("button")
-                .findBy(Condition.exactText(BUY))
+                .findBy(Condition.exactText(
+                        credit ? "Купить в кредит" : "Купить"
+                ))
                 .click();
 
         cardNumber.shouldBe(Condition.visible);
+    }
+
+    public PaymentPage fillForm(Card card) {
+        cardNumber.setValue(card.number);
+        month.setValue(card.month);
+        year.setValue(card.year);
+        owner.setValue(card.owner);
+        cvc.setValue(card.cvc);
+
         return this;
     }
 
-    // Открытие формы покупки в кредит
-    public PaymentPage openCreditForm() {
-        open("http://localhost:8080");
-
+    public void submit() {
         $$("button")
-                .findBy(Condition.exactText(BUY_ON_CREDIT))
+                .findBy(Condition.exactText("Продолжить"))
                 .click();
-
-        cardNumber.shouldBe(Condition.visible);
-        return this;
     }
 
-    // Заполнение номера карты
-    public PaymentPage fillCardNumber(String value) {
-        cardNumber.setValue(value);
-        return this;
+    private SelenideElement field(Field field) {
+        switch (field) {
+            case CARD_NUMBER:
+                return cardNumber.closest(".form-field");
+
+            case MONTH:
+                return month.closest(".form-field");
+
+            case YEAR:
+                return year.closest(".form-field");
+
+            case OWNER:
+                return owner.closest(".form-field");
+
+            case CVC:
+                return cvc.closest(".form-field");
+
+            default:
+                throw new IllegalArgumentException(
+                        "Неизвестное поле: " + field
+                );
+        }
     }
 
-    // Заполнение месяца
-    public PaymentPage fillMonth(String value) {
-        month.setValue(value);
-        return this;
-    }
-
-    // Заполнение года
-    public PaymentPage fillYear(String value) {
-        year.setValue(value);
-        return this;
-    }
-
-    // Заполнение владельца карты
-    public PaymentPage fillOwner(String value) {
-        owner.setValue(value);
-        return this;
-    }
-
-    // Заполнение CVC/CVV
-    public PaymentPage fillCvc(String value) {
-        cvc.setValue(value);
-        return this;
-    }
-
-    // Отправка формы
-    public PaymentPage submit() {
-        $$("button")
-                .findBy(Condition.exactText(CONTINUE))
-                .click();
-
-        return this;
-    }
-
-    // Блок номера карты
-    public SelenideElement getCardNumberField() {
-        return cardNumber.closest(".form-field");
-    }
-
-    // Блок месяца
-    public SelenideElement getMonthField() {
-        return month.closest(".form-field");
-    }
-
-    // Блок года
-    public SelenideElement getYearField() {
-        return year.closest(".form-field");
-    }
-
-    // Блок владельца
-    public SelenideElement getOwnerField() {
-        return owner.closest(".form-field");
-    }
-
-    // Блок CVC/CVV
-    public SelenideElement getCvcField() {
-        return cvc.closest(".form-field");
-    }
-
-    // Проверка сообщения "Неверный формат"
-    public void checkInvalidFormat(SelenideElement field) {
-        field.shouldHave(
-                Condition.text(INVALID_FORMAT),
-                Duration.ofSeconds(10)
-        );
-    }
-
-    // Проверка сообщения "Поле обязательно для заполнения"
-    public void checkRequired(SelenideElement field) {
-        field.shouldHave(
-                Condition.text(REQUIRED),
-                Duration.ofSeconds(10)
-        );
-    }
-
-    // Проверка появления сообщения об ошибке
-    public void checkFieldError(SelenideElement field) {
-        field.$(".input__sub")
+    private void checkError(Field field, String expectedMessage) {
+        field(field)
+                .$(".input__sub")
                 .shouldBe(
                         Condition.visible,
                         Duration.ofSeconds(10)
+                )
+                .shouldHave(
+                        Condition.exactText(expectedMessage)
+                );
+    }
+
+    public void checkInvalidFormat(Field field) {
+        checkError(field, "Неверный формат");
+    }
+
+    public void checkRequired(Field field) {
+        checkError(field, "Поле обязательно для заполнения");
+    }
+
+    public void checkInvalidCardExpiration(Field field) {
+        checkError(field, "Неверно указан срок действия карты");
+    }
+
+    public void checkFieldError(Field field) {
+        field(field)
+                .$(".input__sub")
+                .shouldBe(
+                        Condition.visible,
+                        Duration.ofSeconds(10)
+                )
+                .shouldNotBe(Condition.empty);
+    }
+
+    public void checkFieldError(Field field, String expectedMessage) {
+        checkError(field, expectedMessage);
+    }
+
+    public void checkSuccess() {
+        SelenideElement notification =
+                $(".notification_status_ok");
+
+        notification.shouldBe(
+                Condition.visible,
+                Duration.ofSeconds(15)
+        );
+
+        notification.$(".notification__title")
+                .shouldHave(
+                        Condition.exactText("Успешно")
+                );
+
+        notification.$(".notification__content")
+                .shouldHave(
+                        Condition.exactText("Операция одобрена Банком.")
+                );
+    }
+
+    public void checkDeclined() {
+        SelenideElement notification =
+                $(".notification_status_error");
+
+        notification.shouldBe(
+                Condition.visible,
+                Duration.ofSeconds(15)
+        );
+
+        notification.$(".notification__title")
+                .shouldHave(
+                        Condition.exactText("Ошибка")
+                );
+
+        notification.$(".notification__content")
+                .shouldHave(
+                        Condition.text("Банк отказал в проведении операции")
                 );
     }
 }
