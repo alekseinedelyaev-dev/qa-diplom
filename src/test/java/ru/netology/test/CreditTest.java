@@ -173,16 +173,19 @@ public class CreditTest {
 
     @Test
     void shouldNotSubmitCreditWithExpiredMonth() {
+        PaymentPage page = openCreditForm();
+
         assumeTrue(
                 DataHelper.hasExpiredMonthInCurrentYear(),
                 "В январе нет истёкшего месяца текущего года"
         );
 
-        PaymentPage page = openCreditForm();
-
         page.fillForm(DataHelper.cardWithExpiredMonth()).submit();
 
-        page.checkFieldError(MONTH, "Неверно указан срок действия карты");
+        page.checkFieldError(
+                MONTH,
+                "Неверно указан срок действия карты"
+        );
     }
 
     @Test
