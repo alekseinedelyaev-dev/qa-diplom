@@ -2,6 +2,7 @@ package ru.netology.data;
 
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.handlers.ScalarHandler;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -12,7 +13,8 @@ public final class DatabaseHelper {
     private static final String PASSWORD = "pass";
     private static final QueryRunner RUNNER = new QueryRunner();
 
-    private DatabaseHelper() { }
+    private DatabaseHelper() {
+    }
 
     private static <T> T query(String sql, Object... params) {
         try (Connection connection = DriverManager.getConnection(URL, USER, PASSWORD)) {
@@ -30,12 +32,29 @@ public final class DatabaseHelper {
         return id == null ? null : query("SELECT status FROM " + table + " WHERE id = ?", id);
     }
 
-    public static String getLatestPaymentId() { return latestId("payment_entity"); }
-    public static String getLatestCreditId() { return latestId("credit_request_entity"); }
-    public static String getPaymentStatusById(String id) { return status("payment_entity", id); }
-    public static String getCreditStatusById(String id) { return status("credit_request_entity", id); }
-    public static String getLatestPaymentStatus() { return getPaymentStatusById(getLatestPaymentId()); }
-    public static String getLatestCreditStatus() { return getCreditStatusById(getLatestCreditId()); }
+    public static String getLatestPaymentId() {
+        return latestId("payment_entity");
+    }
+
+    public static String getLatestCreditId() {
+        return latestId("credit_request_entity");
+    }
+
+    public static String getPaymentStatusById(String id) {
+        return status("payment_entity", id);
+    }
+
+    public static String getCreditStatusById(String id) {
+        return status("credit_request_entity", id);
+    }
+
+    public static String getLatestPaymentStatus() {
+        return getPaymentStatusById(getLatestPaymentId());
+    }
+
+    public static String getLatestCreditStatus() {
+        return getCreditStatusById(getLatestCreditId());
+    }
 
     private static String waitForNewId(String table, String previousId) {
         for (int attempt = 0; attempt < 20; attempt++) {

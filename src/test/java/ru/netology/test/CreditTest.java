@@ -2,13 +2,13 @@
 package ru.netology.test;
 
 import org.junit.jupiter.api.Test;
-import ru.netology.data.DatabaseHelper;
 import ru.netology.data.DataHelper;
+import ru.netology.data.DatabaseHelper;
 import ru.netology.page.PaymentPage;
 
-import java.time.YearMonth;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static ru.netology.page.PaymentPage.Field.*;
 
@@ -16,19 +16,6 @@ public class CreditTest {
 
     private PaymentPage openCreditForm() {
         return new PaymentPage(true);
-    }
-
-    private PaymentPage fillForm(
-            PaymentPage page,
-            String number,
-            String month,
-            String year,
-            String owner,
-            String cvc
-    ) {
-        return page.fillForm(
-                DataHelper.card(number, month, year, owner, cvc)
-        );
     }
 
     @Test
@@ -39,8 +26,7 @@ public class CreditTest {
         page.fillForm(DataHelper.validCard()).submit();
         page.checkSuccess();
 
-        String creditId =
-                DatabaseHelper.waitForNewCreditId(previousId);
+        String creditId = DatabaseHelper.waitForNewCreditId(previousId);
 
         assertNotNull(
                 creditId,
@@ -66,8 +52,7 @@ public class CreditTest {
 
         page.fillForm(DataHelper.declinedCard()).submit();
 
-        String creditId =
-                DatabaseHelper.waitForNewCreditId(previousId);
+        String creditId = DatabaseHelper.waitForNewCreditId(previousId);
 
         assertNotNull(
                 creditId,
@@ -100,14 +85,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithEmptyCardNumber() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                "",
-                DataHelper.validMonth(),
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithEmptyNumber()).submit();
 
         page.checkInvalidFormat(CARD_NUMBER);
     }
@@ -116,14 +94,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithEmptyMonth() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                "",
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithEmptyMonth()).submit();
 
         page.checkInvalidFormat(MONTH);
     }
@@ -132,14 +103,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithEmptyYear() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                DataHelper.validMonth(),
-                "",
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithEmptyYear()).submit();
 
         page.checkInvalidFormat(YEAR);
     }
@@ -148,14 +112,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithEmptyOwner() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                DataHelper.validMonth(),
-                DataHelper.validYear(),
-                "",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithEmptyOwner()).submit();
 
         page.checkRequired(OWNER);
     }
@@ -164,14 +121,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithEmptyCvc() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                DataHelper.validMonth(),
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                ""
-        ).submit();
+        page.fillForm(DataHelper.cardWithEmptyCvc()).submit();
 
         page.checkRequired(CVC);
     }
@@ -180,14 +130,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithShortCardNumber() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                "444444444444444",
-                DataHelper.validMonth(),
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithShortNumber()).submit();
 
         page.checkInvalidFormat(CARD_NUMBER);
     }
@@ -196,14 +139,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithOneDigitMonth() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                "1",
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithOneDigitMonth()).submit();
 
         page.checkInvalidFormat(MONTH);
     }
@@ -212,9 +148,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithZeroMonth() {
         PaymentPage page = openCreditForm();
 
-        page.fillForm(
-                DataHelper.cardWithZeroMonth()
-        ).submit();
+        page.fillForm(DataHelper.cardWithZeroMonth()).submit();
 
         page.checkInvalidCardExpiration(MONTH);
     }
@@ -223,14 +157,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithMonthThirteen() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                "13",
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithMonthThirteen()).submit();
 
         page.checkInvalidCardExpiration(MONTH);
     }
@@ -239,54 +166,30 @@ public class CreditTest {
     void shouldNotSubmitCreditWithExpiredYear() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                "12",
-                DataHelper.expiredYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithExpiredYear()).submit();
 
-        page.checkFieldError(
-                YEAR,
-                "Истёк срок действия карты"
-        );
+        page.checkFieldError(YEAR, "Истёк срок действия карты");
     }
 
     @Test
     void shouldNotSubmitCreditWithExpiredMonth() {
-        YearMonth now = YearMonth.now();
-
         assumeTrue(
-                now.getMonthValue() > 1,
+                DataHelper.hasExpiredMonthInCurrentYear(),
                 "В январе нет истёкшего месяца текущего года"
         );
 
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                DataHelper.expiredMonth(),
-                DataHelper.currentYear(),
-                "IVAN IVANOV",
-                "123"
-        ).submit();
+        page.fillForm(DataHelper.cardWithExpiredMonth()).submit();
 
-        page.checkFieldError(
-                MONTH,
-                "Неверно указан срок действия карты"
-        );
+        page.checkFieldError(MONTH, "Неверно указан срок действия карты");
     }
 
     @Test
     void shouldNotSubmitCreditWithNumericOwner() {
         PaymentPage page = openCreditForm();
 
-        page.fillForm(
-                DataHelper.cardWithNumericOwner()
-        ).submit();
+        page.fillForm(DataHelper.cardWithNumericOwner()).submit();
 
         page.checkFieldError(OWNER);
     }
@@ -295,14 +198,7 @@ public class CreditTest {
     void shouldNotSubmitCreditWithShortCvc() {
         PaymentPage page = openCreditForm();
 
-        fillForm(
-                page,
-                DataHelper.APPROVED_CARD,
-                DataHelper.validMonth(),
-                DataHelper.validYear(),
-                "IVAN IVANOV",
-                "12"
-        ).submit();
+        page.fillForm(DataHelper.cardWithShortCvc()).submit();
 
         page.checkInvalidFormat(CVC);
     }
