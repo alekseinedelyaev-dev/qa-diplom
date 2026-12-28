@@ -167,16 +167,19 @@ public class PaymentTest {
 
     @Test
     void shouldNotPayWithExpiredMonth() {
+        PaymentPage page = openPaymentForm();
+
         assumeTrue(
                 DataHelper.hasExpiredMonthInCurrentYear(),
                 "В январе нет истёкшего месяца текущего года"
         );
 
-        PaymentPage page = openPaymentForm();
-
         page.fillForm(DataHelper.cardWithExpiredMonth()).submit();
 
-        page.checkFieldError(MONTH, "Неверно указан срок действия карты");
+        page.checkFieldError(
+                MONTH,
+                "Неверно указан срок действия карты"
+        );
     }
 
     @Test
